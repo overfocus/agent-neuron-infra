@@ -1,0 +1,126 @@
+# Design: an infrastructure map as an agent-neuron network
+
+**Status: v0, built 2026-12-05.** This is the reasoning behind the profile in
+`src/map.mjs` and the drawing in `src/graph.mjs`, plus the audit's semantics.
+The one thing it needed from the protocol is the link `label`
+(agent-neuron decision 0026), which is descriptive: no engine acts on it.
+
+## The shape of the problem
+
+Three things want the same graph:
+
+1. A person reading an environment needs the boxes, the panels and the arrows
+   with their routes.
+2. A tool needs the same facts as data, checked, versioned, diffable.
+3. Something has to tell you whether the map is still true.
+
+agent-neuron already gives (2): a closed JSON schema, an engine that checks it,
+and a trace for what happened. It nearly gives (1): `at` places each neuron,
+`description` labels it, composed neurons nest — but a link was only
+`from`/`to`, so an arrow had nowhere to put `tcp 443`. That is why the protocol
+gained a descriptive `label` before this repository existed. (3) is the
+interesting part: the engine runs programs, so a map can also be an audit.
+
+## The profile
+
+| Diagram | File | Rule |
+|---|---|---|
+| environment | the file | one file, one environment; `name` and `description` are the title |
+| machine | `run` neuron | its command is the probe; id `<group>-<n>` |
+| group | the prefix of machine ids | boxed when two machines share it; no field |
+| outside host | `http` neuron | the engine POSTs to it; the answer is the host's |
+| internet, scheduler | `source` neuron | a producer injects here; `source` cannot receive a link |
+| secret, registry, volume | `source` neuron | attached by a link into the machine that uses it |
+| route | link `label` | `protocol/port`, or `protocol/port -> protocol/port` |
+| attachment | link `label` | free text: `env`, `mount`, `start`, `digest` |
+
+Why those choices:
+
+- **A machine is a `run` neuron, not a new kind.** The engine already starts
+  programs, applies a timeout, reports failures and records answers; a machine
+  that cannot start is an error on the trace, which is what a failed audit
+  should look like. No SPEC change is needed for the machine.
+- **A host is an `http` neuron.** The engine owns that call, so the map does
+  not need a probe program to say "this endpoint answers".
+- **A group is a naming convention, not a nested file.** A composed neuron is
+  one callable unit; a group is a set. Making a group a `network` neuron would
+  make the drawing true and the audit false (a call enters one machine), so the
+  drawing infers the box from the ids and the engine sees the machines.
+- **Attachments are links, drawn dashed.** They are not routes, and nothing
+  flows along them during an audit (the source never injects). They exist so a
+  map says where the password, the image and the volume land, the way the
+  diagram does.
+- **The label grammar is the profile's, not the protocol's.** The SPEC says a
+  label is a string; this tool says a string with a `/` must be a route. A label
+  that does not parse is still a valid label the engine accepts — the profile
+  is the layer that cares.
+
+## The audit
+
+`npm run demo` is the whole idea, executed:
+
+1. Stand-in services listen on the ports the example declares.
+2. `scheduler` and `internet` inject one payload each.
+3. The engine fans the signal along the links. A machine's probe dials the
+   routes its command names, and answers a report.
+4. The answer is forwarded along that machine's outgoing links, so the audit
+   follows the drawing: ingress, then edge, then web and api, then the database.
+   A route that does not answer is an `error` at that machine, and the path
+   stops there — downstream machines are not audited, because what they depend
+   on was not there.
+5. The trace is the report: `answer` per machine, `error` where a route failed,
+   `finished` at the end.
+
+There is no controller. The graph decides the order, which is the same property
+the protocol claims for its messages; the audit inherits it.
+
+Two consequences worth stating:
+
+- **A machine with no incoming link is not audited.** The example's workers
+  would be invisible to a run that only injected at `internet`, which is why
+  the map has a `scheduler` source: the thing outside the environment that
+  starts workers says so, and injects.
+- **The probe repeats its targets.** A program receives a payload, never its
+  own links, so a machine that dials two routes names both in its command (or
+  reads them from a file it owns). A later `neuron-infra build` could emit
+  those commands from the labels; doing it today would hide the duplication
+  rather than remove it.
+
+## The drawing
+
+- `at` is the layout: x right, y down (the stage treats z as depth; this tool
+  ignores it). A map with no `at` anywhere is laid out by the links in layers,
+  so a sketch still draws.
+- Groups are rectangles around the machines that share an id prefix, with a
+  header strip for the title. Arrows stop at a group's border, not at a
+  machine's box, so a line never crosses the title.
+- Labels take the first free spot along their line (midpoint, then 40/60%,
+  then further out) and never cover a box, a group title or another label.
+  Attachment labels are dashed, routes are solid; outside hosts are dashed
+  boxes.
+- The SVG is standalone: no scripts, no external fonts, no dependencies.
+
+## What v0 leaves out
+
+- Provisioning, state, diff and apply. The map is not a Terraform.
+- Composed maps: an environment of environments, or a group whose machines
+  are themselves networks. The format allows it; the drawing does not read
+  inner files yet.
+- Comparing the drawing with reality beyond the audit: no reading of cloud
+  APIs, no drift.
+- TLS to a host: the engine has no TLS, so an `http` neuron that must be
+  `https://` cannot be called today (the probe can still dial `tls host:port`).
+- A live view. The trace is a file; a viewer could follow it.
+
+## Next, in order
+
+1. **`neuron-infra build`**: from a map, emit the probe command of each machine
+   from its labels, so the drawing and the audit cannot disagree. This is the
+   first thing that makes the duplication go away, and it is a pure transform:
+   labels in, commands out.
+2. **Composed maps**: read `network` neurons in the drawing, so an environment
+   can be a file per group, and choose whether the audit enters a group at its
+   `entry` or at every machine (the audit wants every machine; that may want a
+   profile-level `fanout` convention).
+3. **A viewer**: follow a run's trace and light the routes as they are probed.
+   The stage and the demos already prove the shape of that.

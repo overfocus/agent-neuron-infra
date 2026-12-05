@@ -1,0 +1,2 @@
+{"at": 0, "source": "internet", "payload": {"audit": "workbox", "path": "public"}}
+{"at": 0, "source": "scheduler", "payload": {"audit": "workbox", "path": "workers"}}

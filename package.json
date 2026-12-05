@@ -1,0 +1,21 @@
+{
+  "name": "agent-neuron-infra",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Infrastructure as a network: machines, groups and the routes between them, written as an agent-neuron map, checked by the engine, drawn as a graph, audited by a run.",
+  "license": "MIT",
+  "author": "Kevin Ferron",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "bin": {
+    "neuron-infra": "./bin/neuron-infra.mjs"
+  },
+  "scripts": {
+    "test": "node --test",
+    "check": "node --test && node bin/neuron-infra.mjs check examples/workbox/workbox.network.json",
+    "graph": "node bin/neuron-infra.mjs graph examples/workbox/workbox.network.json --out examples/workbox/workbox.svg",
+    "demo": "node examples/workbox/demo.mjs"
+  }
+}

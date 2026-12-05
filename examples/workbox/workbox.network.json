@@ -1,0 +1,135 @@
+{
+  "version": 0,
+  "name": "workbox",
+  "description": "Workbox, production: one environment drawn as a network. Every machine is a neuron; every arrow is a declared route.",
+  "neurons": [
+    {
+      "id": "scheduler",
+      "description": "The worker start source: whatever outside starts the workers injects here.",
+      "at": [80, 40, 0],
+      "source": true
+    },
+    {
+      "id": "secret-postgres-password",
+      "description": "Secret postgres-password, attached by id to the database.",
+      "at": [260, 40, 0],
+      "source": true
+    },
+    {
+      "id": "secret-session-password",
+      "description": "Secret session-password, attached by id to both edge proxies.",
+      "at": [440, 40, 0],
+      "source": true
+    },
+    {
+      "id": "image-registry",
+      "description": "Images edge, web, api, worker, postgres; run by digest.",
+      "at": [620, 40, 0],
+      "source": true
+    },
+    {
+      "id": "volume-pg-data",
+      "description": "Volume pg-data, mounted by the database.",
+      "at": [470, 680, 0],
+      "source": true
+    },
+    {
+      "id": "internet",
+      "description": "The range internet: the only producer that injects into this map.",
+      "at": [80, 150, 0],
+      "source": true
+    },
+    {
+      "id": "ingress-1",
+      "description": "Ingress workbox.test: https on 443, plain http to the edge group on 8080 and 8081.",
+      "at": [80, 250, 0],
+      "run": ["node", "../../bin/probe.mjs", "tcp", "127.0.0.1:8080", "tcp", "127.0.0.1:8081"]
+    },
+    {
+      "id": "edge-1",
+      "description": "Edge proxy, Caddy. Image edge, by digest.",
+      "at": [80, 350, 0],
+      "run": ["node", "../../bin/probe.mjs", "tcp", "127.0.0.1:3000", "tcp", "127.0.0.1:4282"]
+    },
+    {
+      "id": "edge-2",
+      "description": "Edge proxy, Caddy. Image edge, by digest.",
+      "at": [260, 350, 0],
+      "run": ["node", "../../bin/probe.mjs", "tcp", "127.0.0.1:3001", "tcp", "127.0.0.1:4283"]
+    },
+    {
+      "id": "web-1",
+      "description": "Web server. Image web, by digest.",
+      "at": [80, 460, 0],
+      "run": ["node", "../../bin/probe.mjs", "tcp", "127.0.0.1:3000"]
+    },
+    {
+      "id": "web-2",
+      "description": "Web server. Image web, by digest.",
+      "at": [260, 460, 0],
+      "run": ["node", "../../bin/probe.mjs", "tcp", "127.0.0.1:3001"]
+    },
+    {
+      "id": "api-1",
+      "description": "API server. Image api, by digest.",
+      "at": [470, 460, 0],
+      "run": ["node", "../../bin/probe.mjs", "tcp", "127.0.0.1:15432"]
+    },
+    {
+      "id": "api-2",
+      "description": "API server. Image api, by digest.",
+      "at": [650, 460, 0],
+      "run": ["node", "../../bin/probe.mjs", "tcp", "127.0.0.1:15432"]
+    },
+    {
+      "id": "worker-1",
+      "description": "Worker. Image worker, by digest.",
+      "at": [800, 350, 0],
+      "run": ["node", "../../bin/probe.mjs", "tcp", "127.0.0.1:15432"]
+    },
+    {
+      "id": "worker-2",
+      "description": "Worker. Image worker, by digest.",
+      "at": [980, 350, 0],
+      "run": ["node", "../../bin/probe.mjs", "tcp", "127.0.0.1:16379"]
+    },
+    {
+      "id": "postgres-1",
+      "description": "Database. Image postgres, by digest.",
+      "at": [470, 580, 0],
+      "run": ["node", "../../bin/probe.mjs", "tcp", "127.0.0.1:15432"]
+    },
+    {
+      "id": "api-partner",
+      "description": "Host api.partner.test, outside the map. The demo stands in on 127.0.0.1:18080.",
+      "at": [800, 460, 0],
+      "http": "http://127.0.0.1:18080/"
+    },
+    {
+      "id": "api-vcs",
+      "description": "Host api.vcs.test, outside the map. The demo stands in on 127.0.0.1:18081.",
+      "at": [980, 460, 0],
+      "http": "http://127.0.0.1:18081/"
+    }
+  ],
+  "links": [
+    {"from": "internet", "to": "ingress-1", "label": "tcp/443"},
+    {"from": "ingress-1", "to": "edge-1", "label": "tcp/8080"},
+    {"from": "ingress-1", "to": "edge-2", "label": "tcp/8081"},
+    {"from": "edge-1", "to": "web-1", "label": "tcp/3000"},
+    {"from": "edge-1", "to": "api-1", "label": "tcp/4282"},
+    {"from": "edge-2", "to": "web-2", "label": "tcp/3001"},
+    {"from": "edge-2", "to": "api-2", "label": "tcp/4283"},
+    {"from": "api-1", "to": "postgres-1", "label": "tcp/15432"},
+    {"from": "api-2", "to": "postgres-1", "label": "tcp/15432"},
+    {"from": "worker-1", "to": "postgres-1", "label": "tcp/15432"},
+    {"from": "worker-1", "to": "api-partner", "label": "http/18080"},
+    {"from": "worker-2", "to": "api-vcs", "label": "http/18081"},
+    {"from": "scheduler", "to": "worker-1", "label": "start"},
+    {"from": "scheduler", "to": "worker-2", "label": "start"},
+    {"from": "secret-postgres-password", "to": "postgres-1", "label": "env"},
+    {"from": "secret-session-password", "to": "edge-1", "label": "env"},
+    {"from": "secret-session-password", "to": "edge-2", "label": "env"},
+    {"from": "volume-pg-data", "to": "postgres-1", "label": "mount"}
+  ]
+}
