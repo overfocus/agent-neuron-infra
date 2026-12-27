@@ -1,0 +1,30 @@
+{
+  "format": "agent-neuron-trace",
+  "version": 1,
+  "demo": "shop-release-release",
+  "description": "A change that a person approves, applied once, audited, and undone if they say so.",
+  "library": "0.22.0",
+  "engine": "agent-neuron-rust",
+  "ids": {"signal":"run-numbered","trace":"run-numbered"},
+  "neurons": [
+    {"id":"release","kind":"source","description":"Starts a release."},
+    {"id":"plan","kind":"run","description":"Asks Docker what this release would change."},
+    {"id":"approve","kind":"human","description":"Apply this change?"},
+    {"id":"apply","kind":"serve","description":"Changes what runs, once, and only what was approved."},
+    {"id":"audit","kind":"composed","description":"Dials every route from inside every machine."},
+    {"id":"judge","kind":"run","description":"Marks the release good if it is."}
+  ],
+  "links": [
+    {"from":"release","to":"plan"},
+    {"from":"plan","to":"approve"},
+    {"from":"approve","to":"apply"},
+    {"from":"apply","to":"audit"},
+    {"from":"audit","to":"judge"}
+  ],
+  "events": [
+    {"type":"signal","t":0,"id":"1","from":"release","to":["plan"],"trace":"1","hops":0,"payload":{"type":"json","data":{"release":"72539b225cca"}}},
+    {"type":"quiet","t":260,"id":"2","from":"plan","to":["release"],"trace":"1","replyTo":"1","hops":1},
+    {"type":"finished","t":260,"trace":"1","status":"done"}
+  ],
+  "summary": {}
+}

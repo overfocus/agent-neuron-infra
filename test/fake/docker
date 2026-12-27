@@ -1,0 +1,33 @@
+#!/usr/bin/env node
+// A stand-in for the docker command: "containers" are lines in $DOCKER_CONFIG/state.json. It knows only what this tool
+// asks. A machine listens on the port its command names; $DOCKER_CONFIG/die makes `up` stop halfway with its caller.
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+const home = process.env.DOCKER_CONFIG, at = `${home}/state.json`;
+const state = existsSync(at) ? JSON.parse(readFileSync(at, "utf8")) : {};
+const args = process.argv.slice(2), has = (...w) => w.every((x) => args.includes(x));
+const hash = (s) => createHash("sha256").update(JSON.stringify(s)).digest("hex");
+const file = args[args.indexOf("-f") + 1];
+const services = () => JSON.parse(readFileSync(file, "utf8")).services;
+const save = () => writeFileSync(at, JSON.stringify(state));
+if (has("compose", "config")) for (const [n, s] of Object.entries(services())) console.log(n, hash(s));
+else if (args[0] === "ps") for (const [n, c] of Object.entries(state)) console.log([n, c.hash, c.up ? "running" : "exited", "Up", n].join("|"));
+else if (args[0] === "network") { /* none are left over */ }
+else if (has("compose", "up")) {
+  const want = services();
+  for (const n of Object.keys(state)) if (!want[n]) delete state[n];
+  let done = 0;
+  for (const [n, s] of Object.entries(want)) {
+    state[n] = { hash: hash(s), up: true, port: s.command.at(-1) };
+    save();
+    if (existsSync(`${home}/die`) && ++done === 1) { rmSync(`${home}/die`); process.kill(process.ppid, "SIGKILL"); process.exit(1); }
+  }
+  save();
+} else if (args[0] === "run") {
+  const me = args[args.indexOf("--network") + 1].replace(/^container:infra-[a-z]+-(.*)-1$/, "$1");
+  if (!state[me]?.up) { console.error("cannot join network of a non running container"); process.exit(125); }
+  for (const t of args.slice(args.indexOf("probe") + 1)) {
+    const [host, port] = t.split(":"), c = state[host === "127.0.0.1" ? me : host];
+    console.log(c?.up && c.port === port ? "ok" : "failed");
+  }
+} else { console.error(`the stand-in does not know: ${args.join(" ")}`); process.exit(1); }

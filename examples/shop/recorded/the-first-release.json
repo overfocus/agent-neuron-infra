@@ -1,0 +1,38 @@
+{
+  "format": "agent-neuron-trace",
+  "version": 1,
+  "demo": "shop-release-release",
+  "description": "A change that a person approves, applied once, audited, and undone if they say so.",
+  "library": "0.22.0",
+  "engine": "agent-neuron-rust",
+  "ids": {"signal":"run-numbered","trace":"run-numbered"},
+  "neurons": [
+    {"id":"release","kind":"source","description":"Starts a release."},
+    {"id":"plan","kind":"run","description":"Asks Docker what this release would change."},
+    {"id":"approve","kind":"human","description":"Apply this change?"},
+    {"id":"apply","kind":"serve","description":"Changes what runs, once, and only what was approved."},
+    {"id":"audit","kind":"composed","description":"Dials every route from inside every machine."},
+    {"id":"judge","kind":"run","description":"Marks the release good if it is."}
+  ],
+  "links": [
+    {"from":"release","to":"plan"},
+    {"from":"plan","to":"approve"},
+    {"from":"approve","to":"apply"},
+    {"from":"apply","to":"audit"},
+    {"from":"audit","to":"judge"}
+  ],
+  "events": [
+    {"type":"signal","t":0,"id":"1","from":"release","to":["plan"],"trace":"1","hops":0,"payload":{"type":"json","data":{"release":"72539b225cca"}}},
+    {"type":"answer","t":451,"id":"2","from":"plan","to":["release"],"trace":"1","replyTo":"1","hops":1,"payload":{"type":"json","data":{"title":"Release 72539b225cca","notes":["make: api-1, api-2, edge-1, postgres-1, web-1, web-2"],"options":[{"id":"apply","label":"Apply this","text":"apply 72539b225cca over 643d54371042"}]}}},
+    {"type":"signal","t":451,"id":"3","from":"plan","to":["approve"],"trace":"1","cause":"2","hops":2,"payload":{"type":"json","data":{"title":"Release 72539b225cca","notes":["make: api-1, api-2, edge-1, postgres-1, web-1, web-2"],"options":[{"id":"apply","label":"Apply this","text":"apply 72539b225cca over 643d54371042"}]}}},
+    {"type":"answer","t":557,"id":"4","from":"approve","to":["plan"],"trace":"1","replyTo":"3","hops":3,"payload":{"type":"text","text":"apply 72539b225cca over 643d54371042"}},
+    {"type":"signal","t":557,"id":"5","from":"approve","to":["apply"],"trace":"1","cause":"4","hops":4,"payload":{"type":"text","text":"apply 72539b225cca over 643d54371042"}},
+    {"type":"answer","t":8226,"id":"6","from":"apply","to":["approve"],"trace":"1","replyTo":"5","hops":5,"payload":{"type":"json","data":{"release":"72539b225cca"}}},
+    {"type":"signal","t":8226,"id":"7","from":"apply","to":["audit"],"trace":"1","cause":"6","hops":6,"payload":{"type":"json","data":{"release":"72539b225cca"}}},
+    {"type":"answer","t":12608,"id":"25","from":"audit","to":["apply"],"trace":"1","replyTo":"7","hops":7,"payload":{"type":"json","data":{"true":true,"machines":7,"routes":9,"answered":9,"down":[],"broken":[]}}},
+    {"type":"signal","t":12608,"id":"26","from":"audit","to":["judge"],"trace":"1","cause":"25","hops":8,"payload":{"type":"json","data":{"true":true,"machines":7,"routes":9,"answered":9,"down":[],"broken":[]}}},
+    {"type":"quiet","t":13497,"id":"27","from":"judge","to":["audit"],"trace":"1","replyTo":"26","hops":9},
+    {"type":"finished","t":13497,"trace":"1","status":"done"}
+  ],
+  "summary": {}
+}

@@ -1,0 +1,40 @@
+{
+  "format": "agent-neuron-trace",
+  "version": 1,
+  "demo": "shop-release-release",
+  "description": "A change that a person approves, applied once, audited, and undone if they say so.",
+  "library": "0.22.0",
+  "engine": "agent-neuron-rust",
+  "ids": {"signal":"run-numbered","trace":"run-numbered"},
+  "neurons": [
+    {"id":"release","kind":"source","description":"Starts a release."},
+    {"id":"plan","kind":"run","description":"Asks Docker what this release would change."},
+    {"id":"approve","kind":"human","description":"Apply this change?"},
+    {"id":"apply","kind":"serve","description":"Changes what runs, once, and only what was approved."},
+    {"id":"audit","kind":"composed","description":"Dials every route from inside every machine."},
+    {"id":"judge","kind":"run","description":"Good, or a question about going back."},
+    {"id":"undo","kind":"human","description":"The release does not work. Go back?"},
+    {"id":"go-back","kind":"serve","description":"Puts the last good release back."},
+    {"id":"audit-back","kind":"composed","description":"Dials every route from inside every machine."},
+    {"id":"judge-back","kind":"run","description":"Marks the release good if it is."}
+  ],
+  "links": [
+    {"from":"release","to":"plan"},
+    {"from":"plan","to":"approve"},
+    {"from":"approve","to":"apply"},
+    {"from":"apply","to":"audit"},
+    {"from":"audit","to":"judge"},
+    {"from":"judge","to":"undo"},
+    {"from":"undo","to":"go-back"},
+    {"from":"go-back","to":"audit-back"},
+    {"from":"audit-back","to":"judge-back"}
+  ],
+  "events": [
+    {"type":"signal","t":0,"id":"1","from":"release","to":["plan"],"trace":"1","hops":0,"payload":{"type":"json","data":{"release":"193246ab3628"}}},
+    {"type":"answer","t":343,"id":"2","from":"plan","to":["release"],"trace":"1","replyTo":"1","hops":1,"payload":{"type":"json","data":{"title":"Release 193246ab3628","notes":["make: web-3","leave alone: api-1, api-2, edge-1, postgres-1, web-1, web-2"],"options":[{"id":"apply","label":"Apply this","text":"apply 193246ab3628 over 2924614fb787"}]}}},
+    {"type":"signal","t":343,"id":"3","from":"plan","to":["approve"],"trace":"1","cause":"2","hops":2,"payload":{"type":"json","data":{"title":"Release 193246ab3628","notes":["make: web-3","leave alone: api-1, api-2, edge-1, postgres-1, web-1, web-2"],"options":[{"id":"apply","label":"Apply this","text":"apply 193246ab3628 over 2924614fb787"}]}}},
+    {"type":"quiet","t":824,"id":"4","from":"approve","to":["plan"],"trace":"1","replyTo":"3","hops":3},
+    {"type":"finished","t":824,"trace":"1","status":"done"}
+  ],
+  "summary": {}
+}

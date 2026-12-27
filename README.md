@@ -65,8 +65,36 @@ removes everything.
   program behind it is right.
 - **Secrets are in no built file.** `up` makes a random value for each, in
   `.secrets/`, which git ignores.
-- **Docker on one computer only.** No cloud, no plan to approve, no rollback:
-  `docs/DESIGN.md` says what comes next.
+- **Docker on one computer only.** No cloud yet: `docs/DESIGN.md` says what comes next.
+
+## Change it, with a yes
+
+```
+neuron-infra plan    shop.infra.json   what a release would change; changes nothing
+neuron-infra release shop.infra.json   plan, ask you, apply once, audit, and ask about going back
+```
+
+`release` is a network of its own (`src/build.mjs`, `changeOf`), and the engine runs it:
+
+```
+plan -> you -> apply -> audit -> judge -> you -> go back -> audit
+                                   \- good: it stops here
+```
+
+- **The plan is asked of Docker,** not worked out from the last file: which machines
+  it would make, replace, restart, remove or leave alone.
+- **Your yes is for that plan.** If anything it was based on changes while you
+  read, nothing is applied and you are asked again on the next run.
+- **Nothing is applied twice.** `apply` is an `effect` neuron. If it is cut off, the
+  engine says `unknown` instead of guessing, and the next release plans from what is
+  really running.
+- **A release is good only when its audit is true.** If it is not, you are offered
+  the last good one. Going back restores machines and files, not what is in volumes.
+- **`up` asks nobody.** It is for trying things out.
+
+`npm run demo:release` does six releases on real containers, with the answers
+scripted: approved, unchanged, refused by you, out of date, approved again, and one
+that breaks and is undone. `examples/shop/recorded/` holds the traces of one such run.
 
 ## What the file looks like
 
@@ -106,6 +134,7 @@ npm test        # the drawing, the profile and the probe, no engine needed
 npm run graph   # examples/workbox/workbox.svg
 npm run check   # neuron-engine check + the profile (needs the engine)
 npm run demo    # stand-in services, then one real engine run of the example
+npm run demo:release  # six releases of it, one undone (needs Docker)
 npm run demo:shop  # builds, audits, breaks and removes the shop (needs Docker)
 ```
 
@@ -125,8 +154,9 @@ looks like a route — it contains `/` — must be `protocol/port` or
 
 ## What this deliberately does not do
 
-- **Plan or apply a change.** `up` starts containers through Docker Compose; there
-  is no diff to read, no approval and no rollback yet.
+- **Hold a lock.** Two releases at the same moment are not kept apart: the second is
+  refused only if the first had changed something by then.
+- **Prove who approved.** The desk is a page on this computer; anyone at it can answer.
 - **Enforce a route.** A label is descriptive (SPEC 2.5): an engine never
   dials it. The machine's `run` command is the executable claim, and it repeats
   the target. An infra file (above) writes both from one line.
@@ -144,6 +174,8 @@ bin/probe-outside.mjs  calls the published ports from this computer
 bin/report.mjs         every answer in, one verdict out
 src/spec.mjs           the infra file and its rules
 src/build.mjs          the map, the audit and the compose file made from it
+bin/change.mjs         a release's steps: plan, apply, judge
+src/release.mjs        releases kept on disk, and what one would change
 src/run.mjs            the commands that touch files, Docker and the engine
 bin/probe.mjs          the program a machine neuron runs
 src/map.mjs            read the file, roles, groups, profile rules

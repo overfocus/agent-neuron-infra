@@ -100,6 +100,20 @@ Two consequences worth stating:
 - A network per route makes the file's silence mean something. A network the file
   no longer names is not removed by `up`; `down` first, after changing routes.
 
+## A release
+
+- What would change is read from Docker: Compose marks each container with a hash of
+  its settings and prints the hash a file would give. Comparing them needs no state
+  of ours, and shows a machine somebody changed by hand.
+- Compose restarts whatever depends on a machine it replaces. The plan says so; the
+  real demo checks that a machine the plan leaves alone has not restarted.
+- Mounted files are kept by their content, so an unchanged file is the same path and
+  does not replace a machine, and going back finds the file as it was.
+- `apply` is a `serve` neuron so that it can say "I did nothing" (`error`), which the
+  engine keeps apart from "it may have happened" (`unknown`).
+- `judge` asks two things: is the audit true, and is Docker running exactly this
+  release. Every route can answer while an old machine still serves it.
+
 ## The drawing
 
 - `at` is the layout: x right, y down (the stage treats z as depth; this tool
@@ -116,8 +130,8 @@ Two consequences worth stating:
 
 ## What v0 leaves out
 
-- State, diff and apply. `up` starts containers through Docker Compose, and that
-  is all the provisioning there is.
+- State and a cloud. `up` and `release` start containers through Docker Compose,
+  and that is all the provisioning there is.
 - Composed maps: an environment of environments, or a group whose machines
   are themselves networks. The format allows it; the drawing does not read
   inner files yet.
@@ -129,14 +143,20 @@ Two consequences worth stating:
 
 ## Next, in order
 
-1. **A change a person approves.** `build` is done (`src/build.mjs`): the infra file
-   makes the map, the audit and a compose file. Next is a network around it: plan,
-   approval at the desk, apply as an `effect` neuron that holds the only key, then
-   the audit, and a person deciding on a rollback. An apply cut off halfway is
-   `unknown`: plan again, never retry blindly.
-2. **Composed maps**: read `network` neurons in the drawing, so an environment
+1. **A real cloud, through OpenTofu.** The infra file writes OpenTofu's input as it
+   writes a compose file now. `plan` keeps `tofu plan`'s saved plan and shows it; the
+   approval carries that plan's hash; `apply` applies that saved plan and nothing
+   else, and OpenTofu itself refuses one that is out of date. Its state goes in a
+   locked remote store. The audit's probe has to run on each machine. A plan that
+   deletes something holding data, or passes a spending limit, is refused before
+   anybody is asked. The first target is made to be thrown away.
+2. **Drift.** The audit and an empty plan, on a schedule. Silent while both hold.
+   When one stops holding, a person is shown what differs and chooses: put it back
+   (a release of the last good one), or keep the change and correct the file. It
+   never repairs anything alone.
+3. **Composed maps**: read `network` neurons in the drawing, so an environment
    can be a file per group, and choose whether the audit enters a group at its
    `entry` or at every machine (the audit wants every machine; that may want a
    profile-level `fanout` convention).
-3. **A viewer**: follow a run's trace and light the routes as they are probed.
+4. **A viewer**: follow a run's trace and light the routes as they are probed.
    The stage and the demos already prove the shape of that.
