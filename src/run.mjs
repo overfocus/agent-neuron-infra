@@ -132,7 +132,8 @@ export async function release(file, { desk = () => {}, trace } = {}) {
 
 /** What a release came to, read off its trace. */
 export function outcome(events) {
-  const of = (type, who) => events.find((e) => e.type === type && (e.from === who || e.neuron === who));
+  // A failure names the neuron that failed in `neuron`, and in `from` the one whose signal it was working on.
+  const of = (type, who) => events.find((e) => e.type === type && (e.neuron ?? e.from) === who);
   const said = (who) => of("answer", who)?.payload.data;
   const why = (...who) => who.map((w) => of("error", w) ?? of("unknown", w)).find(Boolean)?.message;
   const report = said("audit"), back = said("audit-back"), problem = said("apply")?.problem;

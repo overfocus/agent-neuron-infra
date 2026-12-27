@@ -12,7 +12,7 @@ import { findEngine } from "../src/engine.mjs";
 const HERE = dirname(fileURLToPath(import.meta.url));
 const skip = findEngine() ? false : "needs neuron-engine";
 process.env.PATH = `${join(HERE, "fake")}${delimiter}${process.env.PATH}`;
-const { plan, release } = await import("../src/run.mjs");
+const { outcome, plan, release } = await import("../src/run.mjs");
 const { prepare } = await import("../src/release.mjs");
 
 const pair = (port = "4000") => ({
@@ -110,6 +110,14 @@ test("the plan says what restarts because of what it depends on", { skip }, asyn
   await p.go(true);
   p.write({ ...pair(), machines: { ...pair().machines, api: { ...pair().machines.api, image: "api:2" } } });
   assert.deepEqual((await plan(p.file)).lines, ["replace api-1: image api:1 → api:2", "restart: web-1 (they depend on what is replaced)"]);
+});
+
+test("a question nobody answers in time is not an approval, and not a failed plan", () => {
+  const events = [
+    { type: "answer", from: "plan", payload: { type: "json", data: {} } },
+    { type: "error", from: "plan", neuron: "approve", code: "timeout", message: "no answer" },
+  ];
+  assert.deepEqual(outcome(events), { outcome: "declined" });
 });
 
 test("no secret's value is in a release", { skip }, async (t) => {
