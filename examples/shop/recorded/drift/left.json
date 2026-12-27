@@ -3,7 +3,7 @@
   "version": 1,
   "demo": "shop-drift-drift",
   "description": "Silent while what runs is what was released. When it is not, a person decides, and nothing mends itself.",
-  "library": "0.22.0",
+  "library": "0.20.4",
   "engine": "agent-neuron-rust",
   "ids": {"signal":"run-numbered","trace":"run-numbered"},
   "neurons": [
@@ -28,14 +28,14 @@
   ],
   "events": [
     {"type":"signal","t":0,"id":"1","from":"timer","to":["look","audit"],"trace":"1","hops":0,"payload":{"type":"json","data":{"good":"3f8e8246b536"}}},
-    {"type":"answer","t":403,"id":"7","from":"look","to":["timer"],"trace":"1","replyTo":"1","hops":1,"payload":{"type":"json","data":{"look":{"make":["web-1"],"change":[],"start":[],"remove":[],"networks":[],"join":[],"leave":[],"restart":[],"keep":["api-1","api-2","edge-1","postgres-1","web-2"],"seen":"41ecab5a5857"}}}},
-    {"type":"signal","t":403,"id":"8","from":"look","to":["compare"],"trace":"1","cause":"7","hops":2,"payload":{"type":"json","data":{"look":{"make":["web-1"],"change":[],"start":[],"remove":[],"networks":[],"join":[],"leave":[],"restart":[],"keep":["api-1","api-2","edge-1","postgres-1","web-2"],"seen":"41ecab5a5857"}}}},
-    {"type":"answer","t":1476,"id":"21","from":"audit","to":["timer"],"trace":"1","replyTo":"1","hops":1,"payload":{"type":"json","data":{"true":false,"machines":7,"routes":9,"answered":6,"down":[{"machine":"web-1","why":"it is not running"}],"broken":[{"from":"edge-1","to":"web-1:3000"}]}}},
-    {"type":"signal","t":1476,"id":"22","from":"audit","to":["compare"],"trace":"1","cause":"21","hops":2,"payload":{"type":"json","data":{"true":false,"machines":7,"routes":9,"answered":6,"down":[{"machine":"web-1","why":"it is not running"}],"broken":[{"from":"edge-1","to":"web-1:3000"}]}}},
-    {"type":"answer","t":1686,"id":"23","from":"compare","to":["audit"],"trace":"1","replyTo":"22","hops":3,"payload":{"type":"json","data":{"title":"Something differs from release 3f8e8246b536, and nobody released it","notes":["edge-1 cannot reach web-1:3000","web-1: it is not running","putting it back would make: web-1","putting it back would leave alone: api-1, api-2, edge-1, postgres-1, web-2"],"options":[{"id":"apply","label":"Put it back","text":"apply 3f8e8246b536 over 41ecab5a5857"}],"about":"2d430472def6"}}},
-    {"type":"signal","t":1686,"id":"24","from":"compare","to":["you"],"trace":"1","cause":"23","hops":4,"payload":{"type":"json","data":{"title":"Something differs from release 3f8e8246b536, and nobody released it","notes":["edge-1 cannot reach web-1:3000","web-1: it is not running","putting it back would make: web-1","putting it back would leave alone: api-1, api-2, edge-1, postgres-1, web-2"],"options":[{"id":"apply","label":"Put it back","text":"apply 3f8e8246b536 over 41ecab5a5857"}],"about":"2d430472def6"}}},
-    {"type":"quiet","t":1854,"id":"25","from":"you","to":["compare"],"trace":"1","replyTo":"24","hops":5},
-    {"type":"finished","t":1854,"trace":"1","status":"done"}
+    {"type":"answer","t":603,"id":"7","from":"look","to":["timer"],"trace":"1","replyTo":"1","hops":1,"payload":{"type":"json","data":{"look":{"make":["web-1"],"change":[],"start":[],"remove":[],"networks":[],"join":[],"leave":[],"restart":[],"keep":["api-1","api-2","edge-1","postgres-1","web-2"],"seen":"bdb15e352146"}}}},
+    {"type":"signal","t":603,"id":"8","from":"look","to":["compare"],"trace":"1","cause":"7","hops":2,"payload":{"type":"json","data":{"look":{"make":["web-1"],"change":[],"start":[],"remove":[],"networks":[],"join":[],"leave":[],"restart":[],"keep":["api-1","api-2","edge-1","postgres-1","web-2"],"seen":"bdb15e352146"}}}},
+    {"type":"answer","t":3023,"id":"21","from":"audit","to":["timer"],"trace":"1","replyTo":"1","hops":1,"payload":{"type":"json","data":{"true":false,"machines":7,"routes":9,"answered":6,"down":[{"machine":"web-1","why":"it is not running"}],"broken":[{"from":"edge-1","to":"web-1:3000"}]}}},
+    {"type":"signal","t":3023,"id":"22","from":"audit","to":["compare"],"trace":"1","cause":"21","hops":2,"payload":{"type":"json","data":{"true":false,"machines":7,"routes":9,"answered":6,"down":[{"machine":"web-1","why":"it is not running"}],"broken":[{"from":"edge-1","to":"web-1:3000"}]}}},
+    {"type":"answer","t":3240,"id":"23","from":"compare","to":["audit"],"trace":"1","replyTo":"22","hops":3,"payload":{"type":"json","data":{"title":"Something differs from release 3f8e8246b536, and nobody released it","notes":["edge-1 cannot reach web-1:3000","web-1: it is not running","putting it back would make: web-1","putting it back would leave alone: api-1, api-2, edge-1, postgres-1, web-2"],"options":[{"id":"apply","label":"Put it back","text":"apply 3f8e8246b536 over bdb15e352146"}],"about":"2d430472def6"}}},
+    {"type":"signal","t":3240,"id":"24","from":"compare","to":["you"],"trace":"1","cause":"23","hops":4,"payload":{"type":"json","data":{"title":"Something differs from release 3f8e8246b536, and nobody released it","notes":["edge-1 cannot reach web-1:3000","web-1: it is not running","putting it back would make: web-1","putting it back would leave alone: api-1, api-2, edge-1, postgres-1, web-2"],"options":[{"id":"apply","label":"Put it back","text":"apply 3f8e8246b536 over bdb15e352146"}],"about":"2d430472def6"}}},
+    {"type":"quiet","t":3522,"id":"25","from":"you","to":["compare"],"trace":"1","replyTo":"24","hops":5},
+    {"type":"finished","t":3522,"trace":"1","status":"done"}
   ],
   "summary": {}
 }

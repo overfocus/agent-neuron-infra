@@ -3,7 +3,7 @@
   "version": 1,
   "demo": "shop-drift-drift",
   "description": "Silent while what runs is what was released. When it is not, a person decides, and nothing mends itself.",
-  "library": "0.22.0",
+  "library": "0.20.4",
   "engine": "agent-neuron-rust",
   "ids": {"signal":"run-numbered","trace":"run-numbered"},
   "neurons": [
@@ -28,20 +28,20 @@
   ],
   "events": [
     {"type":"signal","t":0,"id":"1","from":"timer","to":["look","audit"],"trace":"1","hops":0,"payload":{"type":"json","data":{"good":"3f8e8246b536"}}},
-    {"type":"answer","t":610,"id":"7","from":"look","to":["timer"],"trace":"1","replyTo":"1","hops":1,"payload":{"type":"json","data":{"look":{"make":[],"change":[],"start":[],"remove":[],"networks":[],"join":[{"name":"web-2","net":"infra-shop-drift_web-to-api","on":true}],"leave":[],"restart":[],"keep":["api-1","api-2","edge-1","postgres-1","web-1","web-2"],"seen":"34306052c349"}}}},
-    {"type":"signal","t":610,"id":"8","from":"look","to":["compare"],"trace":"1","cause":"7","hops":2,"payload":{"type":"json","data":{"look":{"make":[],"change":[],"start":[],"remove":[],"networks":[],"join":[{"name":"web-2","net":"infra-shop-drift_web-to-api","on":true}],"leave":[],"restart":[],"keep":["api-1","api-2","edge-1","postgres-1","web-1","web-2"],"seen":"34306052c349"}}}},
-    {"type":"answer","t":3989,"id":"21","from":"audit","to":["timer"],"trace":"1","replyTo":"1","hops":1,"payload":{"type":"json","data":{"true":false,"machines":7,"routes":9,"answered":7,"down":[],"broken":[{"from":"web-2","to":"api-1:4000"},{"from":"web-2","to":"api-2:4000"}]}}},
-    {"type":"signal","t":3989,"id":"22","from":"audit","to":["compare"],"trace":"1","cause":"21","hops":2,"payload":{"type":"json","data":{"true":false,"machines":7,"routes":9,"answered":7,"down":[],"broken":[{"from":"web-2","to":"api-1:4000"},{"from":"web-2","to":"api-2:4000"}]}}},
-    {"type":"answer","t":4230,"id":"23","from":"compare","to":["audit"],"trace":"1","replyTo":"22","hops":3,"payload":{"type":"json","data":{"title":"Something differs from release 3f8e8246b536, and nobody released it","notes":["web-2 cannot reach api-1:4000","web-2 cannot reach api-2:4000","putting it back would connect web-2 to infra-shop-drift_web-to-api again","putting it back would leave alone: api-1, api-2, edge-1, postgres-1, web-1, web-2"],"options":[{"id":"apply","label":"Put it back","text":"apply 3f8e8246b536 over 34306052c349"}],"about":"f7a487f13a7d"}}},
-    {"type":"signal","t":4230,"id":"24","from":"compare","to":["you"],"trace":"1","cause":"23","hops":4,"payload":{"type":"json","data":{"title":"Something differs from release 3f8e8246b536, and nobody released it","notes":["web-2 cannot reach api-1:4000","web-2 cannot reach api-2:4000","putting it back would connect web-2 to infra-shop-drift_web-to-api again","putting it back would leave alone: api-1, api-2, edge-1, postgres-1, web-1, web-2"],"options":[{"id":"apply","label":"Put it back","text":"apply 3f8e8246b536 over 34306052c349"}],"about":"f7a487f13a7d"}}},
-    {"type":"answer","t":4392,"id":"25","from":"you","to":["compare"],"trace":"1","replyTo":"24","hops":5,"payload":{"type":"text","text":"apply 3f8e8246b536 over 34306052c349"}},
-    {"type":"signal","t":4392,"id":"26","from":"you","to":["put-back"],"trace":"1","cause":"25","hops":6,"payload":{"type":"text","text":"apply 3f8e8246b536 over 34306052c349"}},
-    {"type":"answer","t":6549,"id":"27","from":"put-back","to":["you"],"trace":"1","replyTo":"26","hops":7,"payload":{"type":"json","data":{"release":"3f8e8246b536"}}},
-    {"type":"signal","t":6549,"id":"28","from":"put-back","to":["audit-back"],"trace":"1","cause":"27","hops":8,"payload":{"type":"json","data":{"release":"3f8e8246b536"}}},
-    {"type":"answer","t":8800,"id":"46","from":"audit-back","to":["put-back"],"trace":"1","replyTo":"28","hops":9,"payload":{"type":"json","data":{"true":true,"machines":7,"routes":9,"answered":9,"down":[],"broken":[]}}},
-    {"type":"signal","t":8800,"id":"47","from":"audit-back","to":["judge-back"],"trace":"1","cause":"46","hops":10,"payload":{"type":"json","data":{"true":true,"machines":7,"routes":9,"answered":9,"down":[],"broken":[]}}},
-    {"type":"quiet","t":9834,"id":"48","from":"judge-back","to":["audit-back"],"trace":"1","replyTo":"47","hops":11},
-    {"type":"finished","t":9834,"trace":"1","status":"done"}
+    {"type":"answer","t":393,"id":"7","from":"look","to":["timer"],"trace":"1","replyTo":"1","hops":1,"payload":{"type":"json","data":{"look":{"make":[],"change":[],"start":[],"remove":[],"networks":[],"join":[{"name":"web-2","net":"infra-shop-drift_web-to-api","on":true}],"leave":[],"restart":[],"keep":["api-1","api-2","edge-1","postgres-1","web-1"],"seen":"be01c63bec81"}}}},
+    {"type":"signal","t":393,"id":"8","from":"look","to":["compare"],"trace":"1","cause":"7","hops":2,"payload":{"type":"json","data":{"look":{"make":[],"change":[],"start":[],"remove":[],"networks":[],"join":[{"name":"web-2","net":"infra-shop-drift_web-to-api","on":true}],"leave":[],"restart":[],"keep":["api-1","api-2","edge-1","postgres-1","web-1"],"seen":"be01c63bec81"}}}},
+    {"type":"answer","t":1166,"id":"21","from":"audit","to":["timer"],"trace":"1","replyTo":"1","hops":1,"payload":{"type":"json","data":{"true":false,"machines":7,"routes":9,"answered":7,"down":[],"broken":[{"from":"web-2","to":"api-1:4000"},{"from":"web-2","to":"api-2:4000"}]}}},
+    {"type":"signal","t":1166,"id":"22","from":"audit","to":["compare"],"trace":"1","cause":"21","hops":2,"payload":{"type":"json","data":{"true":false,"machines":7,"routes":9,"answered":7,"down":[],"broken":[{"from":"web-2","to":"api-1:4000"},{"from":"web-2","to":"api-2:4000"}]}}},
+    {"type":"answer","t":1381,"id":"23","from":"compare","to":["audit"],"trace":"1","replyTo":"22","hops":3,"payload":{"type":"json","data":{"title":"Something differs from release 3f8e8246b536, and nobody released it","notes":["web-2 cannot reach api-1:4000","web-2 cannot reach api-2:4000","putting it back would connect web-2 to infra-shop-drift_web-to-api again","putting it back would leave alone: api-1, api-2, edge-1, postgres-1, web-1"],"options":[{"id":"apply","label":"Put it back","text":"apply 3f8e8246b536 over be01c63bec81"}],"about":"445e27dd109a"}}},
+    {"type":"signal","t":1381,"id":"24","from":"compare","to":["you"],"trace":"1","cause":"23","hops":4,"payload":{"type":"json","data":{"title":"Something differs from release 3f8e8246b536, and nobody released it","notes":["web-2 cannot reach api-1:4000","web-2 cannot reach api-2:4000","putting it back would connect web-2 to infra-shop-drift_web-to-api again","putting it back would leave alone: api-1, api-2, edge-1, postgres-1, web-1"],"options":[{"id":"apply","label":"Put it back","text":"apply 3f8e8246b536 over be01c63bec81"}],"about":"445e27dd109a"}}},
+    {"type":"answer","t":1490,"id":"25","from":"you","to":["compare"],"trace":"1","replyTo":"24","hops":5,"payload":{"type":"text","text":"apply 3f8e8246b536 over be01c63bec81"}},
+    {"type":"signal","t":1490,"id":"26","from":"you","to":["put-back"],"trace":"1","cause":"25","hops":6,"payload":{"type":"text","text":"apply 3f8e8246b536 over be01c63bec81"}},
+    {"type":"answer","t":3342,"id":"27","from":"put-back","to":["you"],"trace":"1","replyTo":"26","hops":7,"payload":{"type":"json","data":{"release":"3f8e8246b536"}}},
+    {"type":"signal","t":3342,"id":"28","from":"put-back","to":["audit-back"],"trace":"1","cause":"27","hops":8,"payload":{"type":"json","data":{"release":"3f8e8246b536"}}},
+    {"type":"answer","t":5710,"id":"46","from":"audit-back","to":["put-back"],"trace":"1","replyTo":"28","hops":9,"payload":{"type":"json","data":{"true":true,"machines":7,"routes":9,"answered":9,"down":[],"broken":[]}}},
+    {"type":"signal","t":5710,"id":"47","from":"audit-back","to":["judge-back"],"trace":"1","cause":"46","hops":10,"payload":{"type":"json","data":{"true":true,"machines":7,"routes":9,"answered":9,"down":[],"broken":[]}}},
+    {"type":"quiet","t":6587,"id":"48","from":"judge-back","to":["audit-back"],"trace":"1","replyTo":"47","hops":11},
+    {"type":"finished","t":6587,"trace":"1","status":"done"}
   ],
   "summary": {}
 }
