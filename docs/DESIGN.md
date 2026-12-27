@@ -86,6 +86,20 @@ Two consequences worth stating:
   those commands from the labels; doing it today would hide the duplication
   rather than remove it.
 
+## Building from an infra file
+
+- The infra file is not a network file. The format's schema is closed, and an
+  image or a volume is no business of an engine, so the network files are made
+  from it and hold only what an engine reads.
+- The audit is a network of its own, not a run of the map. Following the arrows
+  stops at the first break and asks a machine once for every way that leads to
+  it; asking all of them at once, with one neuron that waits (`threshold`), does
+  neither. A failed route is an answer, not an error, so the report always comes.
+- Building runs against the arrows: a machine starts after those it has routes to.
+  Compose does that, from `depends_on`, so no engine run is needed for it yet.
+- A network per route makes the file's silence mean something. A network the file
+  no longer names is not removed by `up`; `down` first, after changing routes.
+
 ## The drawing
 
 - `at` is the layout: x right, y down (the stage treats z as depth; this tool
@@ -102,22 +116,24 @@ Two consequences worth stating:
 
 ## What v0 leaves out
 
-- Provisioning, state, diff and apply. The map is not a Terraform.
+- State, diff and apply. `up` starts containers through Docker Compose, and that
+  is all the provisioning there is.
 - Composed maps: an environment of environments, or a group whose machines
   are themselves networks. The format allows it; the drawing does not read
   inner files yet.
 - Comparing the drawing with reality beyond the audit: no reading of cloud
   APIs, no drift.
-- TLS to a host: the engine has no TLS, so an `http` neuron that must be
-  `https://` cannot be called today (the probe can still dial `tls host:port`).
+- TLS to a host: the engine calls `https://` since v0.22.0 (agent-neuron's
+  decision 0044). The workbox example does not use it yet.
 - A live view. The trace is a file; a viewer could follow it.
 
 ## Next, in order
 
-1. **`neuron-infra build`**: from a map, emit the probe command of each machine
-   from its labels, so the drawing and the audit cannot disagree. This is the
-   first thing that makes the duplication go away, and it is a pure transform:
-   labels in, commands out.
+1. **A change a person approves.** `build` is done (`src/build.mjs`): the infra file
+   makes the map, the audit and a compose file. Next is a network around it: plan,
+   approval at the desk, apply as an `effect` neuron that holds the only key, then
+   the audit, and a person deciding on a rollback. An apply cut off halfway is
+   `unknown`: plan again, never retry blindly.
 2. **Composed maps**: read `network` neurons in the drawing, so an environment
    can be a file per group, and choose whether the audit enters a group at its
    `entry` or at every machine (the audit wants every machine; that may want a
