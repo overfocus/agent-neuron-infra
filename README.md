@@ -120,6 +120,7 @@ what differs from the last good release, and every machine whether its routes an
   answer it does not look again.
 
 `npm run demo:drift` stops, cuts off and removes machines by hand on real containers.
+`examples/shop/recorded/drift/` holds the traces of one such run.
 
 ## What the file looks like
 
