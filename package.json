@@ -17,6 +17,7 @@
     "check": "node --test && node bin/neuron-infra.mjs check examples/workbox/workbox.network.json",
     "graph": "node bin/neuron-infra.mjs graph examples/workbox/workbox.network.json --out examples/workbox/workbox.svg",
     "demo": "node examples/workbox/demo.mjs",
-    "demo:shop": "node examples/shop/demo.mjs"
+    "demo:shop": "node examples/shop/demo.mjs",
+    "demo:release": "node examples/shop/release.mjs"
   }
 }

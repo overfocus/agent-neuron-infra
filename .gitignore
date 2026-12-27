@@ -4,3 +4,4 @@ examples/workbox/trace.json
 .DS_Store
 examples/*/built/
 examples/*/.secrets/
+examples/*/.releases/

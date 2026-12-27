@@ -3,7 +3,7 @@
 //
 //   neuron-infra graph <map.network.json> [--out <file.svg>] [--stdout]
 //   neuron-infra check <map.network.json>
-//   neuron-infra build | up | audit | down <name.infra.json>
+//   neuron-infra build | plan | release | up | audit | down <name.infra.json>
 //
 // `check` asks the engine (`neuron-engine check`) and then applies the profile:
 // every link is a route or an attachment, so every link carries a label.
@@ -14,16 +14,18 @@ import { dirname, relative, resolve } from "node:path";
 import { findEngine } from "../src/engine.mjs";
 import { checkProfile, load } from "../src/map.mjs";
 import { renderSvg } from "../src/graph.mjs";
-import { audit, build, compose, makeSecrets, sayReport } from "../src/run.mjs";
+import { audit, build, compose, makeSecrets, plan, release, sayReport } from "../src/run.mjs";
 
 const USAGE = `neuron-infra graph <map.network.json> [--out <file.svg>] [--stdout]
 neuron-infra check <map.network.json>
-neuron-infra build | up | audit | down <name.infra.json>
+neuron-infra build | plan | release | up | audit | down <name.infra.json>
 
   graph   draw the map as SVG, from each neuron's at (or from the links)
   check   the engine's check, then the profile's rules
   build   write built/: the map, its drawing, the audit and a Docker Compose file
-  up      build, then start the machines and wait until they run
+  plan    what a release would change, asked of Docker; changes nothing
+  release plan, ask you at the desk, apply once, audit, and ask about going back if it fails
+  up      build, then start the machines without asking, for trying things out
   audit   build, then dial every route from inside each machine
   down    remove the machines; volumes stay, unless --volumes is given`;
 
@@ -32,7 +34,7 @@ function flag(args, name) {
   return i >= 0 ? args[i + 1] : undefined;
 }
 
-function main(argv) {
+async function main(argv) {
   const [command, ...rest] = argv;
   const file = rest.find((a) => !a.startsWith("--") && a !== flag(rest, "--out"));
   if (!command || command === "--help" || !file) {
@@ -74,9 +76,9 @@ function main(argv) {
     for (const finding of findings) console.error(`profile: ${finding}`);
     return run.status === 0 && findings.length === 0 ? 0 : 1;
   }
-  if (["build", "up", "audit", "down"].includes(command)) {
+  if (["build", "plan", "release", "up", "audit", "down"].includes(command)) {
     try {
-      return infra(command, file, rest);
+      return await infra(command, file, rest);
     } catch (err) {
       console.error(`neuron-infra: ${err.message}`);
       return 1;
@@ -86,7 +88,27 @@ function main(argv) {
   return 2;
 }
 
-function infra(command, file, rest) {
+const ENDS = {
+  same: () => "Nothing to change.",
+  declined: () => "Not approved. Nothing was changed.",
+  refused: (r) => `Refused: ${r.why}.`,
+  good: (r) => `${sayReport(r.report)}\nRelease ${r.id} is good.`,
+  bad: (r) => `${r.report ? sayReport(r.report) : r.why}\nRelease ${r.id} is running and is not good.`,
+  back: (r) => `${sayReport(r.report)}\n\nWent back. After that:\n${sayReport(r.back)}`,
+  unknown: (r) => `The change was cut off (${r.why}). Some of it may have happened. Run release again: it plans from what is really running.`,
+};
+
+async function infra(command, file, rest) {
+  if (command === "plan") {
+    const { id, lines } = await plan(file);
+    console.log(lines.length ? `Release ${id} would:\n${lines.map((l) => `  ${l}`).join("\n")}` : "Nothing to change.");
+    return 0;
+  }
+  if (command === "release") {
+    const r = await release(file, { desk: (url, item) => console.log(`${item.payload.title}\n${item.payload.notes.map((n) => `  ${n}`).join("\n")}\nAnswer here: ${url}\n`) });
+    console.log((r.problem ? `Docker said: ${r.problem}\n` : "") + ENDS[r.outcome](r));
+    return ["same", "good"].includes(r.outcome) ? 0 : 1;
+  }
   const { spec, dir, paths } = build(file);
   if (command === "build") {
     for (const p of Object.values(paths)) console.log(relative(process.cwd(), p));
@@ -102,4 +124,4 @@ function infra(command, file, rest) {
   return report.true ? 0 : 1;
 }
 
-process.exit(main(process.argv.slice(2)));
+process.exitCode = await main(process.argv.slice(2));

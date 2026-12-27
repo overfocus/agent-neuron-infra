@@ -47,8 +47,10 @@ export function mapOf(spec, bin) {
 /**
  * The audit: every machine is asked at once, and one neuron waits for all of them. It does not follow the map's arrows:
  * a break would hide what is behind it, and a machine would be asked once for every way that leads to it.
+ *
+ * `inside` makes it one neuron of another network: it is given its start, and its report is its answer.
  */
-export function auditOf(spec, bin) {
+export function auditOf(spec, bin, { inside = false } = {}) {
   const all = machines(spec);
   const asked = [
     ...(all.some((m) => m.publish) ? [{ id: "internet", description: "Dials the published ports from this computer.", run: fromOutside(bin, all), timeout: 30000 }] : []),
@@ -58,8 +60,9 @@ export function auditOf(spec, bin) {
     version: 0,
     name: `${spec.name}-audit`,
     description: "Every machine dials its routes from inside itself, and one report says which answered.",
+    ...(inside ? { entry: "audit", exit: "report" } : {}),
     neurons: [
-      { id: "audit", description: "Starts an audit.", source: true },
+      { id: "audit", description: "Starts an audit.", ...(inside ? { run: ["echo", "{}"] } : { source: true }) },
       ...asked,
       { id: "report", description: "Waits for every machine, and says whether the map is true.", run: ["node", `${bin}/report.mjs`], threshold: asked.length, within: 60000 },
     ],
@@ -70,13 +73,49 @@ export function auditOf(spec, bin) {
   };
 }
 
-/** The compose file. JSON is YAML, so nothing here writes YAML. `here` is the way from it to the infra file's folder. */
-export function composeOf(spec, here) {
+/**
+ * A release as a network: the plan, a person, the one step that changes anything, the audit, and a person again when
+ * the audit fails and there is a good release to go back to.
+ */
+export function changeOf(spec, bin, id, good) {
+  const step = (name, ...args) => ["node", `${bin}/change.mjs`, name, "..", ...args];
+  const person = (nid, description) => ({ id: nid, description, human: true, timeout: 3600000 });
+  const applies = (nid, to, description) => ({ id: nid, description, serve: step("apply", to), effect: true, env: DOCKER_ENV, timeout: 900000 });
+  const audits = (nid, to) => ({ id: nid, description: "Dials every route from inside every machine.", network: `../${to}/audit.network.json`, timeout: 120000 });
+  const judges = (nid, to, ...back) => ({ id: nid, description: back.length ? "Good, or a question about going back." : "Marks the release good if it is.", run: step("judge", to, ...back), env: DOCKER_ENV, timeout: 30000 });
+  const chain = [
+    { id: "release", description: "Starts a release.", source: true },
+    { id: "plan", description: "Asks Docker what this release would change.", run: step("plan", id), env: DOCKER_ENV, timeout: 30000 },
+    person("approve", "Apply this change?"),
+    applies("apply", id, "Changes what runs, once, and only what was approved."),
+    audits("audit", id),
+    judges("judge", id, ...(good ? [good] : [])),
+    ...(good ? [
+      person("undo", "The release does not work. Go back?"),
+      applies("go-back", good, "Puts the last good release back."),
+      audits("audit-back", good),
+      judges("judge-back", good),
+    ] : []),
+  ];
+  return {
+    version: 0,
+    name: `${spec.name}-release`,
+    description: "A change that a person approves, applied once, audited, and undone if they say so.",
+    neurons: chain,
+    links: chain.slice(1).map((n, i) => ({ from: chain[i].id, to: n.id })),
+  };
+}
+
+/**
+ * The compose file. JSON is YAML, so nothing here writes YAML. `here` is the way from it to the infra file's folder,
+ * and `fileAt` says where a mounted file is.
+ */
+export function composeOf(spec, here, fileAt = (f) => `${here}/${f}`) {
   const volumes = {}, secrets = {}, services = {}, networks = {};
   for (const r of spec.routes) networks[`${r.from}-to-${r.to}`] = {};
   for (const m of machines(spec)) {
     const mounts = [
-      ...Object.entries(m.files ?? {}).map(([from, to]) => ({ type: "bind", source: `${here}/${from}`, target: to, read_only: true })),
+      ...Object.entries(m.files ?? {}).map(([from, to]) => ({ type: "bind", source: fileAt(from), target: to, read_only: true })),
       ...Object.entries(m.volumes ?? {}).map(([name, to]) => { volumes[name] = {}; return { type: "volume", source: name, target: to }; }),
     ];
     for (const name of Object.keys(m.secrets ?? {})) secrets[name] = { file: `${here}/.secrets/${name}` };
@@ -85,6 +124,7 @@ export function composeOf(spec, here) {
     const needs = [...new Set(m.routes.map((r) => r.to))];
     services[m.id] = {
       image: m.image,
+      init: true, // so a program that ignores the stop signal as a container's first process still stops at once
       ...(m.command ? { command: m.command } : {}),
       environment: { ...m.env, ...Object.fromEntries(Object.entries(m.secrets ?? {}).map(([name, as]) => [as, `/run/secrets/${name}`])), MACHINE: m.id },
       ...(m.secrets ? { secrets: Object.keys(m.secrets) } : {}),
