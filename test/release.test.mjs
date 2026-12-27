@@ -2,49 +2,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { delimiter, dirname, join } from "node:path";
+import { readFileSync, readdirSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { answer, seat } from "../src/desk.mjs";
-import { findEngine } from "../src/engine.mjs";
+import { prepare } from "../src/release.mjs";
+import { outcome, plan } from "../src/run.mjs";
+import { pair, place, skip } from "./fake/place.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const skip = findEngine() ? false : "needs neuron-engine";
-process.env.PATH = `${join(HERE, "fake")}${delimiter}${process.env.PATH}`;
-const { outcome, plan, release } = await import("../src/run.mjs");
-const { prepare } = await import("../src/release.mjs");
-
-const pair = (port = "4000") => ({
-  version: 0, name: "pair",
-  machines: {
-    web: { image: "web:1", command: ["serve", "3000"], listens: [3000] },
-    api: { image: "api:1", command: ["serve", port], listens: [4000] },
-  },
-  routes: [{ from: "web", to: "api", port: 4000 }],
-});
-
-/** A folder with an infra file and a Docker of its own. */
-function place(t) {
-  const dir = mkdtempSync(join(tmpdir(), "infra-test-"));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
-  process.env.DOCKER_CONFIG = dir; // the one variable of the stand-in that reaches it through the engine
-  const file = join(dir, "pair.infra.json"), at = join(dir, "state.json");
-  const asked = [];
-  return {
-    file, asked,
-    write: (spec) => writeFileSync(file, JSON.stringify(spec)),
-    docker: () => JSON.parse(readFileSync(at, "utf8")),
-    set: (s) => writeFileSync(at, JSON.stringify(s)),
-    die: () => writeFileSync(join(dir, "die"), ""),
-    go: (...says) => release(file, { desk: async (url, item) => {
-      asked.push(item.payload);
-      const say = says.shift();
-      if (typeof say === "function") say();
-      await answer(seat(url), { item: item.id, ...(say ? { kind: "choose", option: "apply" } : { kind: "no" }) });
-    } }),
-  };
-}
 
 test("approved, applied and audited; then the same file asks nothing", { skip }, async (t) => {
   const p = place(t);

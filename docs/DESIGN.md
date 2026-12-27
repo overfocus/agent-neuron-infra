@@ -114,6 +114,18 @@ Two consequences worth stating:
 - `judge` asks two things: is the audit true, and is Docker running exactly this
   release. Every route can answer while an old machine still serves it.
 
+## A look for drift
+
+- It compares with the last good release, not with the file: a file being edited is
+  nobody's drift.
+- Docker and the machines are asked side by side, because each misses something. A
+  hash does not show a machine taken off its network, and a machine that answers does
+  not show that it runs an old image.
+- The loop is outside the engine: a look is a run that ends, so its trace is whole and
+  nothing has to live for weeks.
+- `.releases/drift.json` holds the last difference seen and the one that was left. A
+  release puts its process id in `.releases/releasing`, and a look keeps away meanwhile.
+
 ## The drawing
 
 - `at` is the layout: x right, y down (the stage treats z as depth; this tool
@@ -135,8 +147,7 @@ Two consequences worth stating:
 - Composed maps: an environment of environments, or a group whose machines
   are themselves networks. The format allows it; the drawing does not read
   inner files yet.
-- Comparing the drawing with reality beyond the audit: no reading of cloud
-  APIs, no drift.
+- Comparing the drawing with a cloud: only Docker is read.
 - TLS to a host: the engine calls `https://` since v0.22.0 (agent-neuron's
   decision 0044). The workbox example does not use it yet.
 - A live view. The trace is a file; a viewer could follow it.
@@ -150,10 +161,9 @@ Two consequences worth stating:
    locked remote store. The audit's probe has to run on each machine. A plan that
    deletes something holding data, or passes a spending limit, is refused before
    anybody is asked. The first target is made to be thrown away.
-2. **Drift.** The audit and an empty plan, on a schedule. Silent while both hold.
-   When one stops holding, a person is shown what differs and chooses: put it back
-   (a release of the last good one), or keep the change and correct the file. It
-   never repairs anything alone.
+2. **Drift, away from home.** `watch` is done for Docker on one computer. It still
+   needs a computer that is always on, and a question that reaches a person who is
+   not at it (agent-neuron's decision 0040).
 3. **Composed maps**: read `network` neurons in the drawing, so an environment
    can be a file per group, and choose whether the audit enters a group at its
    `entry` or at every machine (the audit wants every machine; that may want a

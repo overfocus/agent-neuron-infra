@@ -14,7 +14,7 @@ export function serve(decide, gone = () => {}) {
     let reply;
     try {
       const out = await decide(m.payload, m.inputs, { neuron, signal });
-      reply = { type: 'answer', re: m.re, payload: out.payload, ...(out.to && { to: out.to }) };
+      reply = out === null ? { type: 'quiet', re: m.re } : { type: 'answer', re: m.re, payload: out.payload, ...(out.to && { to: out.to }) };
     } catch (e) {
       reply = { type: 'error', re: m.re, message: String(e?.message ?? e) };
     }

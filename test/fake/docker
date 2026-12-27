@@ -11,14 +11,17 @@ const file = args[args.indexOf("-f") + 1];
 const services = () => JSON.parse(readFileSync(file, "utf8")).services;
 const save = () => writeFileSync(at, JSON.stringify(state));
 if (has("compose", "config")) for (const [n, s] of Object.entries(services())) console.log(n, hash(s));
-else if (args[0] === "ps") for (const [n, c] of Object.entries(state)) console.log([n, c.hash, c.up ? "running" : "exited", "Up", n].join("|"));
+else if (args[0] === "ps") for (const [n, c] of Object.entries(state)) console.log([n, c.hash, c.up ? "running" : "exited", "Up", n, c.on.join(",")].join("|"));
+else if (args[0] === "network" && args[1] === "connect") { const n = args[args.indexOf("--alias") + 1]; state[n].on.push(args[4]); save(); }
 else if (args[0] === "network") { /* none are left over */ }
 else if (has("compose", "up")) {
   const want = services();
   for (const n of Object.keys(state)) if (!want[n]) delete state[n];
   let done = 0;
   for (const [n, s] of Object.entries(want)) {
-    state[n] = { hash: hash(s), up: true, port: s.command.at(-1) };
+    // Like the real one, `up` does not mend the networks of a machine that runs as the file says.
+    const same = state[n]?.hash === hash(s);
+    state[n] = { hash: hash(s), up: true, port: s.command.at(-1), on: same ? state[n].on : s.networks.map((k) => `infra-pair_${k}`) };
     save();
     if (existsSync(`${home}/die`) && ++done === 1) { rmSync(`${home}/die`); process.kill(process.ppid, "SIGKILL"); process.exit(1); }
   }
@@ -28,6 +31,7 @@ else if (has("compose", "up")) {
   if (!state[me]?.up) { console.error("cannot join network of a non running container"); process.exit(125); }
   for (const t of args.slice(args.indexOf("probe") + 1)) {
     const [host, port] = t.split(":"), c = state[host === "127.0.0.1" ? me : host];
-    console.log(c?.up && c.port === port ? "ok" : "failed");
+    const near = host === "127.0.0.1" || c?.on.some((k) => state[me].on.includes(k));
+    console.log(c?.up && c.port === port && near && !existsSync(`${home}/deaf`) ? "ok" : "failed");
   }
 } else { console.error(`the stand-in does not know: ${args.join(" ")}`); process.exit(1); }

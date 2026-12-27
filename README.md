@@ -96,6 +96,31 @@ plan -> you -> apply -> audit -> judge -> you -> go back -> audit
 scripted: approved, unchanged, refused by you, out of date, approved again, and one
 that breaks and is undone. `examples/shop/recorded/` holds the traces of one such run.
 
+## Notice what nobody released
+
+```
+neuron-infra watch shop.infra.json                looks every 5 minutes; --every <minutes>
+neuron-infra watch shop.infra.json --once         one answer, for a scheduler of your own
+```
+
+Each look is one run of a small network (`src/build.mjs`, `driftOf`). It asks Docker
+what differs from the last good release, and every machine whether its routes answer.
+
+- **Silent while all is well.** It asks about a difference only when it has seen it
+  twice, ten seconds apart, so a machine that is restarting bothers nobody.
+- **It never mends anything alone.** You put it back, or you leave it. Left, it is not
+  asked about again until something else differs. To keep a change for good, write
+  it in the file and release.
+- **It sees a machine cut off its network,** which Docker calls healthy, and joins it
+  again without a restart.
+- **When Docker is right and a program does not answer,** it says so and offers no
+  way back, because there is none: look at the program.
+- **It runs while this computer is awake,** and asks on a page only this computer can
+  open. A question nobody answers for an hour is asked again. While it waits for an
+  answer it does not look again.
+
+`npm run demo:drift` stops, cuts off and removes machines by hand on real containers.
+
 ## What the file looks like
 
 | In the diagram | In the network file | Why it fits |
@@ -135,6 +160,7 @@ npm run graph   # examples/workbox/workbox.svg
 npm run check   # neuron-engine check + the profile (needs the engine)
 npm run demo    # stand-in services, then one real engine run of the example
 npm run demo:release  # six releases of it, one undone (needs Docker)
+npm run demo:drift  # things changed by hand, noticed (needs Docker)
 npm run demo:shop  # builds, audits, breaks and removes the shop (needs Docker)
 ```
 
@@ -174,8 +200,9 @@ bin/probe-outside.mjs  calls the published ports from this computer
 bin/report.mjs         every answer in, one verdict out
 src/spec.mjs           the infra file and its rules
 src/build.mjs          the map, the audit and the compose file made from it
-bin/change.mjs         a release's steps: plan, apply, judge
+bin/change.mjs         the steps of a release and of a look
 src/release.mjs        releases kept on disk, and what one would change
+src/watch.mjs          the drift check
 src/run.mjs            the commands that touch files, Docker and the engine
 bin/probe.mjs          the program a machine neuron runs
 src/map.mjs            read the file, roles, groups, profile rules
