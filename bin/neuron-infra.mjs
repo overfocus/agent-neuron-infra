@@ -1,24 +1,31 @@
 #!/usr/bin/env node
-// neuron-infra: the map commands.
+// neuron-infra: the map commands, and the ones that build from an infra file.
 //
 //   neuron-infra graph <map.network.json> [--out <file.svg>] [--stdout]
 //   neuron-infra check <map.network.json>
+//   neuron-infra build | up | audit | down <name.infra.json>
 //
 // `check` asks the engine (`neuron-engine check`) and then applies the profile:
 // every link is a route or an attachment, so every link carries a label.
 
 import { spawnSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { dirname, relative, resolve } from "node:path";
 import { findEngine } from "../src/engine.mjs";
 import { checkProfile, load } from "../src/map.mjs";
 import { renderSvg } from "../src/graph.mjs";
+import { audit, build, compose, makeSecrets, sayReport } from "../src/run.mjs";
 
 const USAGE = `neuron-infra graph <map.network.json> [--out <file.svg>] [--stdout]
 neuron-infra check <map.network.json>
+neuron-infra build | up | audit | down <name.infra.json>
 
   graph   draw the map as SVG, from each neuron's at (or from the links)
-  check   the engine's check, then the profile's rules`;
+  check   the engine's check, then the profile's rules
+  build   write built/: the map, its drawing, the audit and a Docker Compose file
+  up      build, then start the machines and wait until they run
+  audit   build, then dial every route from inside each machine
+  down    remove the machines; volumes stay, unless --volumes is given`;
 
 function flag(args, name) {
   const i = args.indexOf(name);
@@ -67,8 +74,32 @@ function main(argv) {
     for (const finding of findings) console.error(`profile: ${finding}`);
     return run.status === 0 && findings.length === 0 ? 0 : 1;
   }
+  if (["build", "up", "audit", "down"].includes(command)) {
+    try {
+      return infra(command, file, rest);
+    } catch (err) {
+      console.error(`neuron-infra: ${err.message}`);
+      return 1;
+    }
+  }
   console.error(USAGE);
   return 2;
+}
+
+function infra(command, file, rest) {
+  const { spec, dir, paths } = build(file);
+  if (command === "build") {
+    for (const p of Object.values(paths)) console.log(relative(process.cwd(), p));
+    return 0;
+  }
+  if (command === "up") {
+    for (const name of makeSecrets(spec, dirname(dir))) console.log(`made a value for the secret ${name}, in .secrets/`);
+    return compose(paths, ["up", "--detach", "--wait", "--wait-timeout", "90", "--remove-orphans"]);
+  }
+  if (command === "down") return compose(paths, ["down", "--timeout", "2", ...(rest.includes("--volumes") ? ["--volumes"] : [])]);
+  const report = audit(paths);
+  console.log(rest.includes("--json") ? JSON.stringify(report) : sayReport(report));
+  return report.true ? 0 : 1;
 }
 
 process.exit(main(process.argv.slice(2)));

@@ -24,9 +24,49 @@ neuron-infra graph   the drawing, straight from the file
 neuron-engine run    the audit: every machine probes what it declares
 ```
 
-Nothing here provisions anything. A map describes an environment, draws it and
-checks whether the description is still true; creating the machines is the
-deployment tool's job, and the map is what that tool should agree with.
+A map written by hand provisions nothing: it describes an environment, draws it
+and checks whether the description is still true.
+
+## Build from it
+
+An infra file goes further. It says what each machine is made of, and each route
+once, and everything else is made from it:
+
+```json
+{
+  "version": 0,
+  "name": "shop",
+  "machines": {
+    "web": { "image": "python:3.12-alpine", "count": 2, "listens": [3000] },
+    "api": { "image": "python:3.12-alpine", "count": 2, "listens": [4000] }
+  },
+  "routes": [{ "from": "web", "to": "api", "port": 4000 }]
+}
+```
+
+```
+neuron-infra build  shop.infra.json   writes built/: the map, its drawing, the audit, a Docker Compose file
+neuron-infra up     shop.infra.json   starts the machines, what others need first
+neuron-infra audit  shop.infra.json   dials every route from inside each machine; exit 0 only if all answer
+neuron-infra down   shop.infra.json   removes the machines; volumes stay, unless --volumes
+```
+
+`npm run demo:shop` does all of it on your own computer, with Docker: it starts
+six machines, audits them, stops the database, cuts one web server off, and
+removes everything.
+
+- **A route is written once.** One line is the arrow on the map, the audit's
+  dial, the network the two share, and the order they start in.
+- **What the file does not say is closed.** Each route has a network of its own,
+  so a machine cannot find one it has no route to. It can still reach the internet.
+- **The audit asks from inside.** A small container joins each machine's network
+  and dials from there, so it sees what the machine sees. Every machine is asked,
+  so one break does not hide another. It proves a port accepts, not that the
+  program behind it is right.
+- **Secrets are in no built file.** `up` makes a random value for each, in
+  `.secrets/`, which git ignores.
+- **Docker on one computer only.** No cloud, no plan to approve, no rollback:
+  `docs/DESIGN.md` says what comes next.
 
 ## What the file looks like
 
@@ -66,6 +106,7 @@ npm test        # the drawing, the profile and the probe, no engine needed
 npm run graph   # examples/workbox/workbox.svg
 npm run check   # neuron-engine check + the profile (needs the engine)
 npm run demo    # stand-in services, then one real engine run of the example
+npm run demo:shop  # builds, audits, breaks and removes the shop (needs Docker)
 ```
 
 The demo starts ten stand-in services on loopback (the ports the example
@@ -84,24 +125,31 @@ looks like a route — it contains `/` — must be `protocol/port` or
 
 ## What this deliberately does not do
 
-- **Provision.** No state file, no planning, no diff, no apply.
+- **Plan or apply a change.** `up` starts containers through Docker Compose; there
+  is no diff to read, no approval and no rollback yet.
 - **Enforce a route.** A label is descriptive (SPEC 2.5): an engine never
   dials it. The machine's `run` command is the executable claim, and it repeats
-  the target — generating those commands from the labels is the next step.
+  the target. An infra file (above) writes both from one line.
 - **Nest groups.** A group is a naming convention here, not a composed
   network; composed neurons exist in the format and are unexplored for maps.
-- **Speak TLS to a host.** agent-neuron's engine has no TLS yet (a known gap),
-  so the example's outside hosts are `http://` stand-ins; the probe itself can
-  dial `tls host:port`.
+- **Call its outside hosts over `https`.** The engine can since v0.22.0, through
+  the system's `curl`; the workbox example's hosts are still `http://` stand-ins.
 
 ## Layout
 
 ```
-bin/neuron-infra.mjs   graph and check
+bin/neuron-infra.mjs   the commands
+bin/probe-inside.mjs   dials from inside a container
+bin/probe-outside.mjs  calls the published ports from this computer
+bin/report.mjs         every answer in, one verdict out
+src/spec.mjs           the infra file and its rules
+src/build.mjs          the map, the audit and the compose file made from it
+src/run.mjs            the commands that touch files, Docker and the engine
 bin/probe.mjs          the program a machine neuron runs
 src/map.mjs            read the file, roles, groups, profile rules
 src/graph.mjs          the SVG drawing
 src/engine.mjs         where neuron-engine is
+examples/shop/          the infra file to build, and a demo that breaks it
 examples/workbox/      the example map, its inputs, the rehearsal
 test/                  node --test
 docs/DESIGN.md         the reasoning, the audit's semantics, the next steps

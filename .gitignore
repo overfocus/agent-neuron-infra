@@ -2,3 +2,5 @@ node_modules/
 examples/workbox/trace.json
 *.tmp
 .DS_Store
+examples/*/built/
+examples/*/.secrets/

@@ -1,0 +1,43 @@
+{
+  "version": 0,
+  "name": "shop",
+  "description": "A small invented shop: a proxy, two web servers, two API servers and a database.",
+  "machines": {
+    "edge": {
+      "description": "Proxy, Caddy. Shares calls between the web servers.",
+      "image": "caddy:2.8-alpine",
+      "listens": [8080],
+      "publish": { "port": 8080, "on": 18090 },
+      "files": { "Caddyfile": "/etc/caddy/Caddyfile" }
+    },
+    "web": {
+      "description": "Web server. Asks an API server.",
+      "image": "python:3.12-alpine",
+      "count": 2,
+      "command": ["python", "-u", "/app/server.py", "3000", "api-1:4000", "api-2:4000"],
+      "listens": [3000],
+      "files": { "server.py": "/app/server.py" }
+    },
+    "api": {
+      "description": "API server. Needs the database.",
+      "image": "python:3.12-alpine",
+      "count": 2,
+      "command": ["python", "-u", "/app/server.py", "4000", "postgres-1:5432"],
+      "listens": [4000],
+      "files": { "server.py": "/app/server.py" }
+    },
+    "postgres": {
+      "description": "Database, Postgres.",
+      "image": "postgres:15",
+      "listens": [5432],
+      "secrets": { "postgres-password": "POSTGRES_PASSWORD_FILE" },
+      "volumes": { "pg-data": "/var/lib/postgresql/data" },
+      "ready": ["pg_isready", "-U", "postgres", "-h", "127.0.0.1"]
+    }
+  },
+  "routes": [
+    { "from": "edge", "to": "web", "port": 3000 },
+    { "from": "web", "to": "api", "port": 4000 },
+    { "from": "api", "to": "postgres", "port": 5432 }
+  ]
+}
