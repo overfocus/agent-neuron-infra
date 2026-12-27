@@ -71,11 +71,11 @@ export async function changes(store, id) {
   const project = `label=com.docker.compose.project=${compose.name}`;
   const [hashes, containers, nets] = await Promise.all([
     docker(["compose", "-f", composeFile(store, id), "config", "--hash", "*"]),
-    docker(["ps", "--all", "--filter", project, "--format", '{{.Label "com.docker.compose.service"}}|{{.Label "com.docker.compose.config-hash"}}|{{.State}}|{{.Status}}|{{.ID}}']),
+    docker(["ps", "--all", "--filter", project, "--format", '{{.Label "com.docker.compose.service"}}|{{.Label "com.docker.compose.config-hash"}}|{{.State}}|{{.Status}}|{{.ID}}|{{.Networks}}']),
     docker(["network", "ls", "--filter", project, "--format", '{{.Label "com.docker.compose.network"}}|{{.Name}}']),
   ]);
   const wanted = new Map(hashes.map((l) => l.trim().split(/\s+/)));
-  const now = new Map(containers.map((l) => l.split("|")).map(([name, hash, state, status, container]) => [name, { hash, container, up: state === "running" && !/unhealthy|starting/.test(status) }]));
+  const now = new Map(containers.map((l) => l.split("|")).map(([name, hash, state, status, container, on]) => [name, { hash, container, on: on.split(",").filter(Boolean).sort(), up: state === "running" && !/unhealthy|starting/.test(status) }]));
   const networks = nets.map((l) => l.split("|"));
   const named = new Set([...Object.keys(compose.networks ?? {}), ...(Object.values(compose.services).some((s) => !s.networks) ? ["default"] : [])]);
 
@@ -90,6 +90,11 @@ export async function changes(store, id) {
   const names = [...wanted.keys()];
   const replaced = names.filter((n) => now.has(n) && now.get(n).hash !== wanted.get(n));
   const still = names.filter((n) => now.get(n)?.hash === wanted.get(n) && now.get(n).up);
+  // Docker's hash does not cover this, and Compose does not mend it: a running machine can be taken off a network by hand.
+  const placed = names.filter((n) => now.get(n)?.hash === wanted.get(n)).flatMap((n) => {
+    const should = (compose.services[n].networks ?? ["default"]).map((k) => `${compose.name}_${k}`), on = now.get(n).on;
+    return [...should.filter((k) => !on.includes(k)).map((net) => ({ name: n, net, on: true })), ...on.filter((k) => !should.includes(k)).map((net) => ({ name: n, net, on: false }))];
+  });
   // Compose stops whatever depends on a machine it replaces, and starts it again after.
   const shaken = still.filter((n) => Object.keys(compose.services[n].depends_on ?? {}).some((d) => replaced.includes(d)));
   return {
@@ -98,13 +103,15 @@ export async function changes(store, id) {
     start: names.filter((n) => now.has(n) && now.get(n).hash === wanted.get(n) && !now.get(n).up),
     remove: [...now.keys()].filter((n) => !wanted.has(n)),
     networks: networks.filter(([n]) => !named.has(n)).map(([, full]) => full),
+    join: placed.filter((p) => p.on),
+    leave: placed.filter((p) => !p.on),
     restart: shaken,
-    keep: still.filter((n) => !shaken.includes(n)),
+    keep: still.filter((n) => !shaken.includes(n) && !placed.some((p) => p.name === n)),
     seen: sha(JSON.stringify([[...now].sort(([a], [b]) => (a < b ? -1 : 1)), networks.map(([, full]) => full).sort()])),
   };
 }
 
-export const nothing = (c) => [c.make, c.change, c.start, c.remove, c.networks].every((l) => l.length === 0);
+export const nothing = (c) => [c.make, c.change, c.start, c.remove, c.networks, c.join, c.leave].every((l) => l.length === 0);
 
 /** The changes as lines a person reads. */
 export function sayChanges(c) {
@@ -114,6 +121,8 @@ export function sayChanges(c) {
     ...(c.restart.length ? [`restart: ${c.restart.join(", ")} (they depend on what is replaced)`] : []),
     ...(c.start.length ? [`start again: ${c.start.join(", ")}`] : []),
     ...(c.remove.length ? [`REMOVE: ${c.remove.join(", ")} (volumes are kept)`] : []),
+    ...c.join.map((p) => `connect ${p.name} to ${p.net} again`),
+    ...c.leave.map((p) => `take ${p.name} off ${p.net}`),
     ...(c.networks.length ? [`close: ${c.networks.join(", ")}`] : []),
     ...(c.keep.length ? [`leave alone: ${c.keep.join(", ")}`] : []),
   ];
@@ -131,6 +140,26 @@ export async function apply(store, id, signal) {
     signal?.addEventListener("abort", () => child.kill(), { once: true });
   });
   // Compose makes the networks a file names and leaves the ones it no longer does: a route taken away would stay open.
-  if (!said) for (const n of (await changes(store, id)).networks) await docker(["network", "rm", n]);
+  if (!said) {
+    const c = await changes(store, id);
+    const { name: project } = JSON.parse(readFileSync(composeFile(store, id), "utf8"));
+    for (const p of c.join) await docker(["network", "connect", "--alias", p.name, p.net, `${project}-${p.name}-1`]);
+    for (const p of c.leave) await docker(["network", "disconnect", p.net, `${project}-${p.name}-1`]);
+    for (const n of c.networks) await docker(["network", "rm", n]);
+  }
   return said;
+}
+
+/** What the drift check remembers: the difference it saw last (`now`), whether that was the first time, and one that was left. */
+export const drift = (store) => JSON.parse(read(join(store, "drift.json")) ?? "{}");
+export const remember = (store, what) => writeFileSync(join(store, "drift.json"), text({ ...drift(store), ...what }));
+
+/** What differs from the good release, as lines, and a name for exactly that difference. */
+export function differs(c, report) {
+  const lines = [
+    ...report.down.map((d) => `${d.machine}: ${d.why}`),
+    ...report.broken.map((b) => `${b.from} cannot reach ${b.to}`),
+  ].sort();
+  const mend = nothing(c) ? [] : sayChanges(c);
+  return { lines, mend, about: lines.length || mend.length ? sha(JSON.stringify([lines, mend])) : null };
 }

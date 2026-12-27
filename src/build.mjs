@@ -73,16 +73,48 @@ export function auditOf(spec, bin, { inside = false } = {}) {
   };
 }
 
+/** The neurons a release and a drift check are made of. */
+function parts(bin) {
+  const step = (name, ...args) => ["node", `${bin}/change.mjs`, name, "..", ...args];
+  return {
+    step,
+    person: (id, description) => ({ id, description, human: true, timeout: 3600000 }),
+    applies: (id, to, description) => ({ id, description, serve: step("apply", to), effect: true, env: DOCKER_ENV, timeout: 900000 }),
+    audits: (id, to) => ({ id, description: "Dials every route from inside every machine.", network: `../${to}/audit.network.json`, timeout: 120000 }),
+    judges: (id, to, ...back) => ({ id, description: back.length ? "Good, or a question about going back." : "Marks the release good if it is.", run: step("judge", to, ...back), env: DOCKER_ENV, timeout: 30000 }),
+  };
+}
+
+/**
+ * One look for drift as a network: Docker and the machines are asked side by side, and a person only when the two
+ * say that something differs from the good release. Putting it back is a release's own apply.
+ */
+export function driftOf(spec, bin, good) {
+  const { step, person, applies, audits, judges } = parts(bin);
+  return {
+    version: 0,
+    name: `${spec.name}-drift`,
+    description: "Silent while what runs is what was released. When it is not, a person decides, and nothing mends itself.",
+    neurons: [
+      { id: "timer", description: "Starts a look.", source: true },
+      { id: "look", description: "Asks Docker what differs from the good release.", run: step("look", good), env: DOCKER_ENV, timeout: 30000 },
+      audits("audit", good),
+      { id: "compare", description: "Quiet, or a question about what differs.", run: step("compare", good), threshold: 2, within: 150000, timeout: 30000 },
+      person("you", "Something changed that nobody released. Put it back?"),
+      applies("put-back", good, "Puts the good release back, once, and only if nothing changed since you were asked."),
+      audits("audit-back", good),
+      judges("judge-back", good),
+    ],
+    links: [["timer", "look"], ["timer", "audit"], ["look", "compare"], ["audit", "compare"], ["compare", "you"], ["you", "put-back"], ["put-back", "audit-back"], ["audit-back", "judge-back"]].map(([from, to]) => ({ from, to })),
+  };
+}
+
 /**
  * A release as a network: the plan, a person, the one step that changes anything, the audit, and a person again when
  * the audit fails and there is a good release to go back to.
  */
 export function changeOf(spec, bin, id, good) {
-  const step = (name, ...args) => ["node", `${bin}/change.mjs`, name, "..", ...args];
-  const person = (nid, description) => ({ id: nid, description, human: true, timeout: 3600000 });
-  const applies = (nid, to, description) => ({ id: nid, description, serve: step("apply", to), effect: true, env: DOCKER_ENV, timeout: 900000 });
-  const audits = (nid, to) => ({ id: nid, description: "Dials every route from inside every machine.", network: `../${to}/audit.network.json`, timeout: 120000 });
-  const judges = (nid, to, ...back) => ({ id: nid, description: back.length ? "Good, or a question about going back." : "Marks the release good if it is.", run: step("judge", to, ...back), env: DOCKER_ENV, timeout: 30000 });
+  const { step, person, applies, audits, judges } = parts(bin);
   const chain = [
     { id: "release", description: "Starts a release.", source: true },
     { id: "plan", description: "Asks Docker what this release would change.", run: step("plan", id), env: DOCKER_ENV, timeout: 30000 },

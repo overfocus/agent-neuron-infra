@@ -9,7 +9,8 @@ import { auditOf, composeOf, machines, mapOf } from "./build.mjs";
 import { findEngine } from "./engine.mjs";
 import { renderSvg } from "./graph.mjs";
 import { checkProfile } from "./map.mjs";
-import { changes, keep, nothing, prepare, sayChanges } from "./release.mjs";
+import { changes, keep, nothing, prepare, sayChanges, storeOf } from "./release.mjs";
+import { whileReleasing } from "./watch.mjs";
 import { seat, state } from "./desk.mjs";
 import { loadSpec } from "./spec.mjs";
 
@@ -99,43 +100,56 @@ export async function plan(file) {
  *   back      went back; `back` is the audit after that
  *   unknown   an apply was cut off: some of it may have happened
  */
-export async function release(file, { desk = () => {}, trace } = {}) {
-  const engine = findEngine();
-  if (!engine) throw new Error("no neuron-engine found (set NEURON_ENGINE, or put it on PATH)");
+export async function release(file, { desk, trace } = {}) {
   const folder = folderOf(file);
   const spec = loadSpec(file);
   makeSecrets(spec, folder);
   const { id, dir } = prepare(spec, folder);
-  const tmp = mkdtempSync(join(tmpdir(), "infra-release-"));
+  return whileReleasing(storeOf(folder), async () => ({ id, ...outcome(await drive(join(dir, "change.network.json"), "release", { release: id }, { desk, trace })) }));
+}
+
+/** Runs a network on one signal, calls `desk(url, item)` for each question that waits, and hands back its events. */
+export async function drive(network, source, payload, { desk = () => {}, trace } = {}) {
+  const engine = findEngine();
+  if (!engine) throw new Error("no neuron-engine found (set NEURON_ENGINE, or put it on PATH)");
+  const tmp = mkdtempSync(join(tmpdir(), "infra-run-"));
   try {
-    writeFileSync(join(tmp, "in.jsonl"), `${JSON.stringify({ at: 0, source: "release", payload: { release: id } })}\n`);
+    writeFileSync(join(tmp, "in.jsonl"), `${JSON.stringify({ at: 0, source, payload })}\n`);
     const out = trace ?? join(tmp, "trace.json");
-    const child = spawn(engine, ["run", join(dir, "change.network.json"), "--inputs", join(tmp, "in.jsonl"), "--trace", out], { stdio: ["ignore", "ignore", "pipe"] });
+    const child = spawn(engine, ["run", network, "--inputs", join(tmp, "in.jsonl"), "--trace", out], { stdio: ["ignore", "ignore", "pipe"] });
     let log = "", over = false;
     child.stderr.setEncoding("utf8").on("data", (d) => { log += d; });
     const ended = new Promise((done, fail) => child.on("close", done).on("error", fail)).finally(() => { over = true; });
     const asked = new Set();
-    const watch = async () => {
+    const questions = async () => {
       for (; !over; await new Promise((r) => setTimeout(r, 100))) {
         const url = /^desk: (\S+)$/m.exec(log)?.[1];
         const item = url && (await state(seat(url)))?.items?.find((i) => i.status === "waiting" && !asked.has(i.id));
         if (item) { asked.add(item.id); await desk(url, item); }
       }
     };
-    try { await Promise.all([ended, watch()]); } finally { if (!over) child.kill("SIGTERM"); await ended.catch(() => {}); }
+    try { await Promise.all([ended, questions()]); } finally { if (!over) child.kill("SIGTERM"); await ended.catch(() => {}); }
     if (!existsSync(out)) throw new Error(`the engine did not run: ${log.trim()}`);
-    return { id, ...outcome(JSON.parse(readFileSync(out, "utf8")).events) };
+    return JSON.parse(readFileSync(out, "utf8")).events;
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }
 }
 
-/** What a release came to, read off its trace. */
-export function outcome(events) {
+/** Ways to ask a trace what each neuron said. */
+export function find(events) {
   // A failure names the neuron that failed in `neuron`, and in `from` the one whose signal it was working on.
   const of = (type, who) => events.find((e) => e.type === type && (e.neuron ?? e.from) === who);
-  const said = (who) => of("answer", who)?.payload.data;
-  const why = (...who) => who.map((w) => of("error", w) ?? of("unknown", w)).find(Boolean)?.message;
+  return {
+    of,
+    said: (who) => of("answer", who)?.payload.data,
+    why: (...who) => who.map((w) => of("error", w) ?? of("unknown", w)).find(Boolean)?.message,
+  };
+}
+
+/** What a release came to, read off its trace. */
+export function outcome(events) {
+  const { of, said, why } = find(events);
   const report = said("audit"), back = said("audit-back"), problem = said("apply")?.problem;
   const with_ = { ...(report ? { report } : {}), ...(problem ? { problem } : {}) };
   if (of("unknown", "apply") ?? of("unknown", "go-back")) return { outcome: "unknown", why: why("apply", "go-back"), ...with_ };
